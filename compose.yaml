@@ -1,0 +1,16 @@
+services:
+  devis:
+    build: .
+    image: devis-app:0.2.0
+    environment:
+      APP_USER: ${APP_USER}
+      APP_PASSWORD: ${APP_PASSWORD}
+      SESSION_KEY: ${SESSION_KEY}
+    ports:
+      # only from localhost
+      - "127.0.0.1:8000:8000"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true

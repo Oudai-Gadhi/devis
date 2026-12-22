@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Devis auto</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="/static/style.css">
+  </head>
+  <body>
+    <header>
+      <strong>Devis auto</strong>
+      <button id="deconnexion" class="discret" type="button" hidden>Se déconnecter</button>
+    </header>
+
+    <main>
+      <section id="vue-connexion" hidden>
+        <h1>Connexion</h1>
+        <p>Connectez-vous pour calculer un devis.</p>
+        <form id="formulaire-connexion">
+          <label for="utilisateur">Utilisateur</label>
+          <input id="utilisateur" autocomplete="username" maxlength="100" required>
+          <label for="mot-de-passe">Mot de passe</label>
+          <input id="mot-de-passe" type="password" autocomplete="current-password" maxlength="200" required>
+          <p id="erreur-connexion" class="erreur" role="alert"></p>
+          <button type="submit">Se connecter</button>
+        </form>
+      </section>
+
+      <section id="vue-devis" hidden>
+        <h1>Nouveau devis</h1>
+        <p>Les tarifs sont fictifs et rien n'est enregistré.</p>
+        <form id="formulaire-devis">
+          <label for="age">Âge du conducteur</label>
+          <input id="age" type="number" min="18" max="100" required>
+          <label for="sinistres">Sinistres déclarés</label>
+          <input id="sinistres" type="number" min="0" max="10" value="0" required>
+          <p id="erreur-devis" class="erreur" role="alert"></p>
+          <button type="submit">Calculer la prime</button>
+        </form>
+        <div id="resultat" aria-live="polite" hidden>
+          <span>Prime annuelle</span>
+          <output id="prime"></output>
+        </div>
+      </section>
+    </main>
+
+    <script src="/static/app.js"></script>
+  </body>
+</html>
