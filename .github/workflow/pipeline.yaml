@@ -1,0 +1,32 @@
+name: security pipeline
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  GITLEAKS: ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+
+jobs:
+  securite:
+    name: security controls
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - name: get code and git history 
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Secrets (Gitleaks)
+        run: |
+          mkdir -p rapports
+          docker run --rm --network none -v "$PWD:/depot:ro" "$GITLEAKS" \
+            git /depot --log-opts="--diff-merges=first-parent HEAD" \
+            --redact --ignore-gitleaks-allow --exit-code 1 --no-banner \
+            --report-format json --report-path - > rapports/gitleaks.json
