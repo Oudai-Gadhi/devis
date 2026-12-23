@@ -41,3 +41,10 @@ if grype is None:
     print("| Grype | report missing | | | |")
 else:
     print(row("Grype", [m["vulnerability"]["severity"] for m in grype["matches"]]))
+
+critical = [v for v in vulns if v["Severity"] == "CRITICAL"] if trivy else []
+if critical:
+    print("\n### Critical vulnerabilities (Trivy)\n")
+for v in critical:
+    fix = v.get("FixedVersion") or "none"
+    print(f"- {v['VulnerabilityID']} in {v['PkgName']} {v['InstalledVersion']}, fix: {fix}")
