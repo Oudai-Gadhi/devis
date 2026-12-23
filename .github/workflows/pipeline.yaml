@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 20
 
     steps:
-      - name: get code and git history 
+      - name: get code and git history
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
@@ -46,7 +46,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/trivy"
           docker run --rm -v "$RUNNER_TEMP/image:/image:ro" -v"$RUNNER_TEMP/trivy:/cache" "$TRIVY" \
           image --input /image/image.tar --cache-dir /cache --scanners vuln --no-progress \
-          --format json > rapports/trivy.json 
+          --format json > rapports/trivy.json
           docker run --rm -v "$RUNNER_TEMP/image:/image:ro" -v "$RUNNER_TEMP/trivy:/cache" "$TRIVY" \
           image --input /image/image.tar --cache-dir /cache --scanners vuln --no-progress \
           --severity CRITICAL --ignore-unfixed --exit-code 1
@@ -57,6 +57,11 @@ jobs:
         if: ${{ always() }}
         continue-on-error: true
         run: docker run --rm -v "$PWD/rapports:/rapports:ro" "$GRYPE" sbom:/rapports/sbom.cdx.json -o json > rapports/grype.json
+      - name: make rapports easier to read
+        if: ${{ always() }}
+        run: python3 script/resume.py >> "$GITHUB_STEP_SUMMARY"
+
+
       - name: Collect rapports and save them for audit purposes
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -64,4 +69,4 @@ jobs:
           name: security-report-${{ github.run_number }}
           path: rapports/
           if-no-files-found: error
-          retention-days: 180
+          retention-days: 90 #because max is 90 otherwise if i had an s3 bucket i would have uploaded it there but my account expired 
