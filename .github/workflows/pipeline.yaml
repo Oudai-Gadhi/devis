@@ -13,6 +13,7 @@ env:
   TRIVY: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
   SYFT: anchore/syft:v1.58.0
   GRYPE: anchore/grype:v0.124.0
+  SEMGREP: semgrep/semgrep:1.190.0
 jobs:
   securite:
     name: security controls
@@ -33,6 +34,13 @@ jobs:
             git /depot --log-opts="--diff-merges=first-parent HEAD" \
             --redact --ignore-gitleaks-allow --exit-code 1 --no-banner \
             --report-format json --report-path - > rapports/gitleaks.json
+      - name: SAST with semgrep
+        if: ${{ always()  }}
+        continue-on-error: true
+        run: docker run --rm -v "$PWD:/src:ro" "$SEMGREP" semgrep scan --config p/python --config p/javascript --metrics off --json > rapports/semgrep.json
+
+
+
       - name: build docker image
         if: ${{ always()  }}
         run:  |
