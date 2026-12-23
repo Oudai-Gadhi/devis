@@ -36,13 +36,13 @@ jobs:
         run:  |
           docker build --tag "$IMAGE" .
           mkdir -p "$RUNNER_TEMP/image"
-          docker save --output "RUNNER_TEMP/image/image.tar" "$IMAGE"
+          docker save --output "$RUNNER_TEMP/image/image.tar" "$IMAGE"
           chmod a+r "$RUNNER_TEMP/image/image.tar"
       - name: trivy scan
         if: ${{ always() }}
         run: |
           mkdir -p "$RUNNER_TEMP/trivy"
-          docker run --rm -v- "$RUNNER_TEMP/image:/image:ro" -v"$RUNNER_TEMP/trivy:/cache" "$TRIVY" \
+          docker run --rm -v "$RUNNER_TEMP/image:/image:ro" -v"$RUNNER_TEMP/trivy:/cache" "$TRIVY" \
           image --input /image/image.tar --cache-dir /cache --scanners vuln --no-progress \
           --format json > rapports/trivy.json 
           docker run --rm -v "$RUNNER_TEMP/image:/image:ro" -v "$RUNNER_TEMP/trivy:/cache" "$TRIVY" \
