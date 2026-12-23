@@ -11,6 +11,8 @@ env:
   IMAGE: devis-app:${{ github.sha }}
   GITLEAKS: ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
   TRIVY: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+  SYFT: anchore/syft:v1.58.0
+  GRYPE: anchore/grype:v0.124.0
 jobs:
   securite:
     name: security controls
@@ -48,3 +50,11 @@ jobs:
           docker run --rm -v "$RUNNER_TEMP/image:/image:ro" -v "$RUNNER_TEMP/trivy:/cache" "$TRIVY" \
           image --input /image/image.tar --cache-dir /cache --scanners vuln --no-progress \
           --severity CRITICAL --ignore-unfixed --exit-code 1
+      - name: syft to generate SBOM
+        if: ${{ always() }}
+        run: docker run --rm -v "$RUNNER_TEMP/image:/image:ro" "$SYFT" /image/image.tar -o cyclonedx-json > rapports/sbom.cdx.json
+      - name: Grype for vulnerabilities in SBOM
+        if: ${{ always() }}
+        continue-on-error: true
+        run: docker run --rm -v "$PWD/rapports:/rapports:ro" "$GRYPE" sbom:/rapports/sbom.cdx.json -o json > rapports/grype.json
+
