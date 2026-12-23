@@ -57,4 +57,11 @@ jobs:
         if: ${{ always() }}
         continue-on-error: true
         run: docker run --rm -v "$PWD/rapports:/rapports:ro" "$GRYPE" sbom:/rapports/sbom.cdx.json -o json > rapports/grype.json
-
+      - name: Collect rapports and save them for audit purposes
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: security-report-${{ github.run_number }}
+          path: rapports/
+          if-no-files-found: error
+          retention-days: 180
