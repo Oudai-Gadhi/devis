@@ -1,116 +1,156 @@
 # devis
-devis
+
 A small car insurance quote app (FastAPI) and the GitHub Actions pipeline that checks it on every push. I made it for a DevSecOps technical test. The app is simple on purpose, the interesting part is the pipeline.
 
-Run the app
+## Run the app
+
 You need Docker.
 
+```bash
 git clone https://github.com/Oudai-Gadhi/devis.git
 cd devis
 cp .env.example .env
-Fill in the three values in .env. The password and the session key need at least 16 characters (openssl rand -hex 32 gives a good key). Then:
+```
 
+Fill in the three values in `.env`. The password and the session key need at least 16 characters (`openssl rand -hex 32` gives a good key). Then:
+
+```bash
 docker compose up --build
-The app is on http://localhost:8000. Log in with the user and password you put in .env.
+```
+
+The app is on http://localhost:8000. Log in with the user and password you put in `.env`.
 
 The container runs as a normal user (uid 10001), its file system is read-only and it has no Linux capabilities. The base image is a slim Python image pinned by digest.
 
-The pipeline
-It's all in pipeline.yaml and it starts on every push and pull request, there is nothing to launch by hand.
+## The pipeline
 
-only main, if nothingblocked
-push / pull request
-Gitleaks
-Semgrep
-Hadolint
-docker build
-Trivy
-Syft
-Grype
-summary + reports
-push to GHCR, sign withCosign
+It's all in [pipeline.yaml](.github/workflows/pipeline.yaml) and it starts on every push and pull request, there is nothing to launch by hand.
+
+```mermaid
+flowchart TD
+    A[push / pull request] --> B[Gitleaks]
+    B --> C[Semgrep]
+    C --> K[Hadolint]
+    K --> D[docker build]
+    D --> E[Trivy]
+    E --> F[Syft]
+    F --> G[Grype]
+    G --> H[summary + reports]
+    H -->|only main, if nothing blocked| I[push to GHCR, sign with Cosign]
+```
+
 The summary of a run is on its page in the Actions tab. The full reports are in the artifact at the bottom of the same page, kept for 90 days.
 
-What blocks and what doesn't
-Tool	Checks	Blocks?
-Gitleaks	secrets in the code and the Git history	yes, on any secret
-Trivy	vulnerabilities in the image	yes, on a critical one that has a fix
-Syft	makes the SBOM	no
-Grype	vulnerabilities in the SBOM	no
-Semgrep	mistakes in the Python and JavaScript code	no
-Hadolint	bad practices in the Dockerfile	no
+### What blocks and what doesn't
+
+| Tool | Checks | Blocks? |
+|---|---|---|
+| Gitleaks | secrets in the code and the Git history | yes, on any secret |
+| Trivy | vulnerabilities in the image | yes, on a critical one that has a fix |
+| Syft | makes the SBOM | no |
+| Grype | vulnerabilities in the SBOM | no |
+| Semgrep | mistakes in the Python and JavaScript code | no |
+| Hadolint | bad practices in the Dockerfile | no |
+
 A leaked secret in a public repo has to be treated as stolen, so I don't let any through. For Trivy, a critical vulnerability with a fix only needs an update, so there is no good reason to ship it. Grype mostly repeats Trivy, Semgrep can be wrong and Hadolint is mostly about good practice, so I read those reports but they don't stop anything.
 
 When Gitleaks or Trivy blocks, the next tools still run. I wanted all the reports even when the run is red, because that's when they're useful.
 
-The workflow only has contents: read. The publish job is separate because it needs more: packages: write to push the image and id-token: write for Cosign.
+The workflow only has `contents: read`. The publish job is separate because it needs more: `packages: write` to push the image and `id-token: write` for Cosign.
 
-ISO 27001 / DORA
-Control	ISO 27001 (Annex A)	DORA	Evidence
-Image vulnerabilities (Trivy)	A.8.8 Management of technical vulnerabilities	Article 25: testing of ICT tools and systems	trivy.json
-Secret detection (Gitleaks)	A.5.17 Authentication information	Article 9: protection and prevention	gitleaks.json
-SBOM (Syft)	A.5.9 Inventory of information and other associated assets	Article 8: identification	sbom.cdx.json
-SBOM vulnerabilities (Grype)	A.8.8 Management of technical vulnerabilities	Article 25: testing of ICT tools and systems	grype.json
-Code analysis (Semgrep)	A.8.28 Secure coding	Article 25: testing of ICT tools and systems	semgrep.json
-Dockerfile check (Hadolint)	A.8.9 Configuration management	Article 25: testing of ICT tools and systems	hadolint.json
-Signed image (Cosign)	A.5.21 Security in the ICT supply chain	Article 9: protection and prevention	signature on GHCR
-No root containers (Kyverno)	A.8.9 Configuration management	Article 9: protection and prevention	the policy file
-Runtime alerts (Falco)	A.8.16 Monitoring activities	Article 10: detection	Falco logs
+## ISO 27001 / DORA
+
+| Control | ISO 27001 (Annex A) | DORA | Evidence |
+|---|---|---|---|
+| Image vulnerabilities (Trivy) | A.8.8 Management of technical vulnerabilities | Article 25: testing of ICT tools and systems | `trivy.json` |
+| Secret detection (Gitleaks) | A.5.17 Authentication information | Article 9: protection and prevention | `gitleaks.json` |
+| SBOM (Syft) | A.5.9 Inventory of information and other associated assets | Article 8: identification | `sbom.cdx.json` |
+| SBOM vulnerabilities (Grype) | A.8.8 Management of technical vulnerabilities | Article 25: testing of ICT tools and systems | `grype.json` |
+| Code analysis (Semgrep) | A.8.28 Secure coding | Article 25: testing of ICT tools and systems | `semgrep.json` |
+| Dockerfile check (Hadolint) | A.8.9 Configuration management | Article 25: testing of ICT tools and systems | `hadolint.json` |
+| Signed image (Cosign) | A.5.21 Security in the ICT supply chain | Article 9: protection and prevention | signature on GHCR |
+| No root containers (Kyverno) | A.8.9 Configuration management | Article 9: protection and prevention | the policy file |
+| Runtime alerts (Falco) | A.8.16 Monitoring activities | Article 10: detection | Falco logs |
+
 I hesitated on two of them. Gitleaks could also go with A.8.4 (access to source code), and the SBOM with A.5.21.
 
-Bonus parts
-Signed image
-If the checks pass on main, the image that was scanned is pushed to GHCR. It is not built a second time. Cosign signs it in keyless mode, so I have no private key to protect.
+## Bonus parts
 
-Kubernetes
-I used minikube. From the project folder, with .env filled in:
+### Signed image
 
+If the checks pass on `main`, the image that was scanned is pushed to [GHCR](https://github.com/Oudai-Gadhi/devis/pkgs/container/devis-app). It is not built a second time. Cosign signs it in keyless mode, so I have no private key to protect.
+
+### Kubernetes
+
+I used minikube. From the project folder, with `.env` filled in:
+
+```bash
 minikube start
 kubectl create secret generic devis-secrets --from-env-file=.env
 kubectl apply -f k8s/deployment.yaml -f k8s/service.yaml
 kubectl port-forward service/devis 8080:8000
+```
+
 Then open http://localhost:8080.
 
-Kyverno
-The policy refuses pods that don't set runAsNonRoot: true. I had to leave out the falco namespace, because Falco needs root to do its job.
+### Kyverno
 
+[The policy](k8s/kyverno/require-non-root.yaml) refuses pods that don't set `runAsNonRoot: true`. I had to leave out the `falco` namespace, because Falco needs root to do its job.
+
+```bash
 helm repo add kyverno https://kyverno.github.io/kyverno/
 helm install kyverno kyverno/kyverno --version 3.10.0 -n kyverno --create-namespace
 kubectl wait -n kyverno --for=condition=Available deployment --all --timeout=300s
 kubectl apply -f k8s/kyverno/require-non-root.yaml
+```
 
-Falco
+### Falco
+
+```bash
 helm repo add falcosecurity https://falcosecurity.github.io/charts
 helm install falco falcosecurity/falco -n falco --create-namespace --set tty=true --set driver.kind=modern_ebpf
 kubectl logs -n falco -l app.kubernetes.io/name=falco -c falco -f
-If you open a shell in the app from another terminal (kubectl exec -it deployment/devis -- sh), this shows up in the logs:
+```
 
+If you open a shell in the app from another terminal (`kubectl exec -it deployment/devis -- sh`), this shows up in the logs:
+
+```text
 Notice A shell was spawned in a container with an attached terminal
-Demo 1:
-I put an old version of h11 (0.14.0, CVE-2025-43859) in the requirements. Trivy blocks the run, then I go back to 0.16.0 and it passes.
+```
 
-video link
-Demo2:
-all bonus functionalities working correctly
+## Demo
 
-Questions
+### Demo 1
+
+I put an old version of `h11` (0.14.0, CVE-2025-43859) in the requirements. Trivy blocks the run, then I go back to 0.16.0 and it passes.
+
+TODO: video link
+
+### Demo 2
+
+All bonus functionalities working correctly.
+
+TODO: video link
+
+## Questions
 
 TODO
 
+## What I learned
 
+**What I already knew:** I already knew how to use GitHub Actions, build pipelines, use tools like Trivy and Gitleaks and generate reports in a pipeline. I also know how to containerize an application, deploy it on Kubernetes using minikube and monitor it using Falco. Building AWS infrastructure using Terraform is also already known.
 
-What I already knew: I already knew how to use github actions build pipelines use tools like trivy gitleaks and generate reports in a pipeline i also know how to containerize an appliaction and deploy it on kubernetes using minikube and monitor it using falco,also building aws infrastructure using terraform is already known. 
+**What was new for me:** Discovering Cosign, as it's the first time I used it. I felt like it made me master more the digest, tag and signature part. Also some tools like Hadolint and Kyverno: I got the chance to work on them hands-on instead of just theoretical learning. Also, using Checkov for infrastructure analysis is a first for me (I used Trivy for it before).
 
-What was new for me: Discovering cosign as it's the first time i used it I felt like it made me master more the digest,tag,signature part also some tools like Hadolint and kyverno i got the chance to work on them hands on instead of just theortical learning.Also using checkov for infrastructure analysis is a first timer for me (i used trivy for it before) 
+**What gave me trouble:**
 
-What gave me trouble:
+- I think what gave me trouble most was the syntax errors I make from time to time in the pipeline file, for example `-v-` instead of `-v`, or a `/` instead of a `\`.
+- Also the Cosign part: how the digest and signature work took me some time to understand well.
 
-I think what gave me trouble most was syntax errors I make from time to time in the pipeline file for example ( -v- instead of -v a "/" instead of a "\" )
-Also the cosign part and how the digest and signature work took me some time to understand it well
- 
-What I'd like to explore: TODO
+**What I'd like to explore:** TODO
 
-With more time, I'd store the reports outside GitHub (an S3 bucket for example), since they are deleted after 90 days. I'd also protect main, because right now a red pipeline doesn't stop a merge.
+With more time, I'd store the reports outside GitHub (an S3 bucket for example), since they are deleted after 90 days. I'd also protect `main`, because right now a red pipeline doesn't stop a merge.
 
-AI usage
-I used Chat GPT for the app dev part as it is mentionned that it is unecessary to waste time on it also i used it whenever i encountred syntax errors in keyverno file and for the cosign part of the github action as it's a first time i use these tools practically also it helped me make the grahic part of the reamde so it looks cool :)
+## AI usage
+
+I used ChatGPT for the app dev part, as it is mentioned that it is unnecessary to waste time on it. I also used it whenever I encountered syntax errors in the Kyverno file, and for the Cosign part of the GitHub Actions workflow, as it's the first time I use these tools practically. It also helped me make the graphic part of the README so it looks cool :)
