@@ -1,0 +1,43 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: devis
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: devis
+  template:
+    metadata:
+      labels:
+        app: devis
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: devis
+          image: ghcr.io/oudai-gadhi/devis-app:15540cf484779c575188f4c62ef2252e1c0a8349
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - secretRef:
+                name: devis-secrets
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
