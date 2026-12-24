@@ -15,6 +15,7 @@ env:
   GRYPE: anchore/grype:v0.124.0
   SEMGREP: semgrep/semgrep:1.190.0
   GHCR_IMAGE: ghcr.io/oudai-gadhi/devis-app:${{ github.sha }}
+  HADOLINT: hadolint/hadolint:v2.17.0-debian
 jobs:
   securite:
     name: security controls
@@ -41,6 +42,12 @@ jobs:
         run: docker run --rm -v "$PWD:/src:ro" "$SEMGREP" semgrep scan --config p/python --config p/javascript --metrics off --json > rapports/semgrep.json
 
 
+      - name: Dockerfile Analyse
+        if: ${{ always() }}
+        continue-on-error: true
+        run: docker run --rm -i "$HADOLINT" hadolint --no-fail --format json - < Dockerfile > rapports/hadolint.json
+
+
 
       - name: build docker image
         if: ${{ always()  }}
@@ -59,6 +66,8 @@ jobs:
           docker run --rm -v "$RUNNER_TEMP/image:/image:ro" -v "$RUNNER_TEMP/trivy:/cache" "$TRIVY" \
           image --input /image/image.tar --cache-dir /cache --scanners vuln --no-progress \
           --severity CRITICAL --ignore-unfixed --exit-code 1
+
+
       - name: syft to generate SBOM
         if: ${{ always() }}
         run: docker run --rm -v "$RUNNER_TEMP/image:/image:ro" "$SYFT" /image/image.tar -o cyclonedx-json > rapports/sbom.cdx.json
