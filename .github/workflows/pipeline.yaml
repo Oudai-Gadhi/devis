@@ -16,6 +16,7 @@ env:
   SEMGREP: semgrep/semgrep:1.190.0
   GHCR_IMAGE: ghcr.io/oudai-gadhi/devis-app:${{ github.sha }}
   HADOLINT: hadolint/hadolint:v2.17.0-debian
+  CHECKOV: bridgecrew/checkov:3.4.17
 jobs:
   securite:
     name: security controls
@@ -47,7 +48,10 @@ jobs:
         continue-on-error: true
         run: docker run --rm -i "$HADOLINT" hadolint --no-fail --format json - < Dockerfile > rapports/hadolint.json
 
-
+      - name: Terraform analysis (Checkov)
+        if: ${{ always() }}
+        continue-on-error: true
+        run: docker run --rm -v "$PWD/terraform:/tf:ro" "$CHECKOV" -d /tf --framework terraform --skip-download --soft-fail -o json > rapports/checkov.json
 
       - name: build docker image
         if: ${{ always()  }}
