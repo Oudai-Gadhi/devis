@@ -31,7 +31,8 @@ flowchart TD
     A[push / pull request] --> B[Gitleaks]
     B --> C[Semgrep]
     C --> K[Hadolint]
-    K --> D[docker build]
+    K --> L[Checkov]
+    L --> D[docker build]
     D --> E[Trivy]
     E --> F[Syft]
     F --> G[Grype]
@@ -51,6 +52,7 @@ The summary of a run is on its page in the Actions tab. The full reports are in 
 | Grype | vulnerabilities in the SBOM | no |
 | Semgrep | mistakes in the Python and JavaScript code | no |
 | Hadolint | bad practices in the Dockerfile | no |
+| Checkov | mistakes in the Terraform files | no |
 
 A leaked secret in a public repo has to be treated as stolen, so I don't let any through. For Trivy, a critical vulnerability with a fix only needs an update, so there is no good reason to ship it. Grype mostly repeats Trivy, Semgrep can be wrong and Hadolint is mostly about good practice, so I read those reports but they don't stop anything.
 
@@ -68,11 +70,12 @@ The workflow only has `contents: read`. The publish job is separate because it n
 | SBOM vulnerabilities (Grype) | A.8.8 Management of technical vulnerabilities | Article 25: testing of ICT tools and systems | `grype.json` |
 | Code analysis (Semgrep) | A.8.28 Secure coding | Article 25: testing of ICT tools and systems | `semgrep.json` |
 | Dockerfile check (Hadolint) | A.8.9 Configuration management | Article 25: testing of ICT tools and systems | `hadolint.json` |
+| Terraform check (Checkov) | A.8.9 Configuration management | Article 25: testing of ICT tools and systems | `checkov.json` |
 | Signed image (Cosign) | A.5.21 Security in the ICT supply chain | Article 9: protection and prevention | signature on GHCR |
 | No root containers (Kyverno) | A.8.9 Configuration management | Article 9: protection and prevention | the policy file |
 | Runtime alerts (Falco) | A.8.16 Monitoring activities | Article 10: detection | Falco logs |
 
-I hesitated on two of them. Gitleaks could also go with A.8.4 (access to source code), and the SBOM with A.5.21.
+I hesitated on  the SBOM with A.5.21.
 
 ## Bonus parts
 
@@ -118,11 +121,22 @@ If you open a shell in the app from another terminal (`kubectl exec -it deployme
 Notice A shell was spawned in a container with an attached terminal
 ```
 
+### AWS with Terraform
+
+The [terraform](terraform) folder describes how the app could run on AWS. I didn't deploy it, the test doesn't ask for it.
+
+- A public load balancer receives the HTTPS traffic and sends it to 2 or 3 EC2 instances in private subnets.
+- The instances go out through a NAT gateway to pull the image from GHCR. Nobody can reach them from the internet.
+- Their IAM role can do one thing: read the secret of the app.
+- A private S3 bucket is ready for the reports. The pipeline doesn't send them there yet.
+
+Checkov scans these files on every push. It still reports some points that I left for this demo, like the firewall for the load balancer (WAF), the access logs and my own encryption keys.
+
 ## Demo
 
 ### Demo 1
 
-I put an old version of `h11` (0.14.0, CVE-2025-43859) in the requirements. Trivy blocks the run, then I go back to 0.16.0 and it passes.
+I put an old version of `h11` (0.14.0, CVE-2025-43859) in the requirements. Trivy blocks the run, then I go back to 0.16.0 and it passes. Same for a key in gitleaks 
 
 TODO: video link
 
@@ -138,19 +152,20 @@ TODO
 
 ## What I learned
 
-**What I already knew:** I already knew how to use GitHub Actions, build pipelines, use tools like Trivy and Gitleaks and generate reports in a pipeline. I also know how to containerize an application, deploy it on Kubernetes using minikube and monitor it using Falco. Building AWS infrastructure using Terraform is also already known.
+**What I already knew:** I already knew how to use GitHub Actions  build pipelines  use tools like Trivy and Gitleaks and generate reports in a pipeline. I also know how to containerize an application, deploy it on Kubernetes using minikube and monitor it using Falco  building AWS infrastructure using Terraform is also already known.
 
 **What was new for me:** Discovering Cosign, as it's the first time I used it. I felt like it made me master more the digest, tag and signature part. Also some tools like Hadolint and Kyverno: I got the chance to work on them hands-on instead of just theoretical learning. Also, using Checkov for infrastructure analysis is a first for me (I used Trivy for it before).
 
 **What gave me trouble:**
 
-- I think what gave me trouble most was the syntax errors I make from time to time in the pipeline file, for example `-v-` instead of `-v`, or a `/` instead of a `\`.
+- I think what gave me trouble most was the syntax errors I make from time to time in the pipeline file, for example `-v-` instead of `-v`, or a `/` instead of a `\` also syntax errors on terraform file as i can't always remember the fields names exactly in terrafom
 - Also the Cosign part: how the digest and signature work took me some time to understand well.
 
-**What I'd like to explore:** TODO
+**What I'd like to explore:** 
 
-With more time, I'd store the reports outside GitHub (an S3 bucket for example), since they are deleted after 90 days. I'd also protect `main`, because right now a red pipeline doesn't stop a merge.
+With more time, I'd store the reports outside GitHub (an S3 bucket if i had one), since they are deleted after 90 days. I'd add kyverno policies for example for the image in deployment has to be signed also i would add automation for falco alerts so any alert gets automatically sent to  slack for example . I can put a WAF on the ALB with custom rules, and CloudWatch alarms on suspicious traffic that send a notification by email (SNS) or to Slack (with a Lambda function). Also i would work on system hardening using CIS benchmark . build a golden image (AMI) for the EC2 instances  with Docker already installed and the system already hardened, so that new instances start faster and are all the same. and much more ..
 
 ## AI usage
 
-I used ChatGPT for the app dev part, as it is mentioned that it is unnecessary to waste time on it. I also used it whenever I encountered syntax errors in the Kyverno file, and for the Cosign part of the GitHub Actions workflow, as it's the first time I use these tools practically. It also helped me make the graphic part of the README so it looks cool :)
+I used ChatGPT free for the app dev part, as it is mentioned that it is unnecessary to waste time on it. I also used it whenever I encountered syntax errors in the Kyverno file and for the Cosign part of the GitHub Actions workflow and some of the pipeline.yaml in general, as it's the first time I use cosign and kyverno tools practically.I used ChatGPT free also for terraform syntax as when validating locally gave me some syntax errors . It also helped me make the graphic part of the README so it looks cool :)
+
