@@ -38,6 +38,7 @@ flowchart TD
     F --> G[Grype]
     G --> H[summary + reports]
     H -->|only main, if nothing blocked| I[push to GHCR, sign with Cosign]
+    H -->|if Gitleaks or Trivy blocked a push| J[open a GitHub issue]
 ```
 
 The summary of a run is on its page in the Actions tab. The full reports are in the artifact at the bottom of the same page, kept for 90 days.
@@ -58,7 +59,7 @@ A leaked secret in a public repo has to be treated as stolen, so I don't let any
 
 When Gitleaks or Trivy blocks, the next tools still run. I wanted all the reports even when the run is red, because that's when they're useful.
 
-The workflow only has `contents: read`. The publish job is separate because it needs more: `packages: write` to push the image and `id-token: write` for Cosign.
+The workflow only has `contents: read`. The publish job is separate because it needs more: `packages: write` to push the image and `id-token: write` for Cosign. The notify job only has `issues: write`.
 
 ## ISO 27001 / DORA
 
@@ -78,6 +79,14 @@ The workflow only has `contents: read`. The publish job is separate because it n
 I hesitated on  the SBOM with A.5.21.
 
 ## Bonus parts
+
+### GitHub issue when the pipeline fails
+
+When a push is blocked, the `notify` job opens an issue assigned to me with the link to the run, so I also get an email from GitHub.
+
+### Exceptions for Trivy
+
+If a critical vulnerability can't be fixed right away, it can be accepted for a limited time in [exceptions.yaml](exceptions.yaml), with a reason, an owner and an end date. After that date Trivy blocks again. It always stays in the full report. For now there is no exception.
 
 ### Signed image
 
@@ -147,8 +156,21 @@ All bonus functionalities working correctly.
 TODO: video link
 
 ## Questions
+**1. Question 1**
 
-TODO
+Bloquer les vulnérabilités critiques avec un correctif car ils peuvent être patchés et corrigés par exemple dans notre cas pour la dépendance h11 0.14.0 il y a la version 0.16.0 qui est saine donc il y a comment se protéger. Sans correctif bloquer va juste arrêter les livraisons sans rien régler
+
+S'il y a une vulnérabilité critique sans correctif je vois tout d'abord quelle version est affectée, la version précédente peut être pas affectée et elle a les mêmes capacités. Si ce n'est pas le cas on peut voir si l'endpoint affecté est public ou non et on calcule le risque. Si public et le risque est élevé on le teste dans un environnement isolé pour voir si son exploit est possible, si c'est le cas on peut l'isoler ou ajouter des mesures si le service est critique comme une authentification ou le rendre privé si possible. Si on accepte le risque on le note avec un responsable et une date pour le revoir
+
+**2. Question 2**
+
+Trivy pour analyser les vulnérabilités au niveau d'images et ses dépendances et les catégoriser de low à critical pour voir les priorités et les versions affectées alors que Syft permet de générer le SBOM qui contient tous les dépendances et les logiciels utilisés dans notre application pour qu'on ait une visibilité et Grype en général utilise le SBOM pour voir si ces logiciels sont vulnérables ou non
+
+Trivy et Grype se recoupent parce qu'ils scannent en général les mêmes dépendances et chacun avec sa base de données donc Grype donne un deuxième avis
+
+**3. Question 3**
+
+Le SBOM est très utile dans ce cas parce que comme déjà mentionné en 2) il nous permet d'avoir une centralisation de tous les dépendances même celles qu'on n'a pas installé nous mêmes. Pour une vulnérabilité comme celle de Log4Shell on fait la recherche dans le SBOM de chaque build si cette version est présente dans notre application, si c'est le cas on fait les correctifs nécessaires. Mais le SBOM dit juste que la bibliothèque est présente et pas que la faille est exploitable donc il faut vérifier
 
 ## What I learned
 
