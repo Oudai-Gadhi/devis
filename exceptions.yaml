@@ -1,0 +1,9 @@
+
+#undone the hashtags if  want to apply example for the cve of h11 0.14.0 that trivy found it and it has a fix
+#vulnerabilities:
+  #- id: CVE-2025-43859
+    #statement: "the app is not public yet until february we are safe for now"
+    #owner: Oudai Gadhi
+    #expired_at: 2027-01-31
+#for now we don't need to make any exceptions:
+vulnerabilities: []

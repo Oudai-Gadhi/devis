@@ -67,9 +67,11 @@ jobs:
           docker run --rm -v "$RUNNER_TEMP/image:/image:ro" -v"$RUNNER_TEMP/trivy:/cache" "$TRIVY" \
           image --input /image/image.tar --cache-dir /cache --scanners vuln --no-progress \
           --format json > rapports/trivy.json
-          docker run --rm -v "$RUNNER_TEMP/image:/image:ro" -v "$RUNNER_TEMP/trivy:/cache" "$TRIVY" \
+          docker run --rm -v "$RUNNER_TEMP/image:/image:ro" -v "$RUNNER_TEMP/trivy:/cache" \
+          -v "$PWD/exceptions.yaml:/exceptions.yaml:ro" "$TRIVY" \
           image --input /image/image.tar --cache-dir /cache --scanners vuln --no-progress \
-          --severity CRITICAL --ignore-unfixed --exit-code 1
+          --severity CRITICAL --ignore-unfixed --exit-code 1 \
+          --ignorefile /exceptions.yaml --show-suppressed
 
 
       - name: syft to generate SBOM
@@ -131,3 +133,19 @@ jobs:
           cosign verify "$GHCR_IMAGE@$DIGEST" \
             --certificate-identity "https://github.com/$GITHUB_WORKFLOW_REF" \
             --certificate-oidc-issuer https://token.actions.githubusercontent.com
+
+  notify:
+    name: Open an issue
+    needs: securite
+    if: ${{ failure() && github.event_name == 'push' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      issues: write
+    steps:
+      - name: Open a GitHub issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create --repo "$GITHUB_REPOSITORY" --assignee "$GITHUB_REPOSITORY_OWNER" \
+            --title "Pipeline blocked on $GITHUB_REF_NAME" \
+            --body "See the run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
