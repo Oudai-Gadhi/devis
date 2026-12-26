@@ -141,6 +141,13 @@ The terraform folder describes how the app could run on AWS. I didn't deploy it 
 
 Checkov scans these files on every push. It still reports some points that I left for this demo, like the firewall for the load balancer (WAF), the access logs and my own encryption keys.
 
+### Code and Dockerfile analysis
+
+Semgrep checks the Python and JavaScript code, and Hadolint checks the Dockerfile. Both run on every push and pull request. They don't block the pipeline, their reports are in the artifact with the others.
+
+
+
+
 ## Demo
 
 ### Demo 1
@@ -185,7 +192,7 @@ Le SBOM est très utile dans ce cas parce que comme déjà mentionné en 2) il n
 
 **What I'd like to explore:** 
 
-With more time, I'd assure CD on kubernetes with argo CD , I'd store the reports outside GitHub (an S3 bucket if i had one), since they are deleted after 90 days. I'd add kyverno policies for example for the image in deployment has to be signed also i would add automation for falco alerts so any alert gets automatically sent to  slack for example . I can put a WAF on the ALB with custom rules, and CloudWatch alarms on suspicious traffic that send a notification by email (SNS) or to Slack (with a Lambda function). Also i would work on system hardening using CIS benchmark . build a golden image (AMI) for the EC2 instances  with Docker already installed and the system already hardened, so that new instances start faster and are all the same. and much more ..
+With more time, I'd like to learn more about ISO 27001 and DORA because I feel like I  don't know every control and article yet I'd assure CD on kubernetes with argo CD , I'd store the reports outside GitHub (an S3 bucket if i had one), since they are deleted after 90 days. I'd add kyverno policies for example for the image in deployment has to be signed also i would add automation for falco alerts so any alert gets automatically sent to  slack for example . I can put a WAF on the ALB with custom rules, and CloudWatch alarms on suspicious traffic that send a notification by email (SNS) or to Slack (with a Lambda function). Also i would work on system hardening using CIS benchmark . build a golden image (AMI) for the EC2 instances  with Docker already installed and the system already hardened, so that new instances start faster and are all the same. and much more ..
 
 ## AI usage
 
